@@ -79,6 +79,39 @@ Why I time the drill instead of reading the documentation: one client had superb
 
 The SBOM artifact is the cheap part. The program is the query capability, the hashes, and the rehearsed drill that turns a global panic moment into a ten-minute query with an owner list attached.
 
+## The dialectic: the strongest SBOM program is automated, hash-anchored, and VEX-fed -- and it still cannot see the build
+
+An SBOM generated from the manifest says what the developer intended to ship. The build says what actually shipped: transitive resolution differences, lockfile drift, cached layers, a post-install script that pulled something else. Hash anchoring closes part of the gap -- recording the digests of what the build produced -- and VEX statements close another, separating affected from merely present. The remaining gap is structural: the SBOM is a claim about a build process nobody fully observes. Can that last gap close? Only by moving generation into the build itself -- hermetic builds that emit the SBOM as a byproduct rather than a scan afterward -- and even then, base images and dependency mirrors remain someone else's claim. The attacker's contribution to the dialectic is simple: they exploit the gap between claim and artifact, and every real-world dependency confusion and typosquat incident is an SBOM blind spot made concrete. The program's honest position: measure the claim-versus-artifact delta on every build (the drift gate later in this file), publish the delta internally, and treat a widening delta as a supply-chain incident before it becomes one. The alternative -- a compliance-grade SBOM nobody diffs -- is paperwork with a version number.
+
+## End-to-end trace: one CVE from disclosure to verified fix, through the index
+
+Follow the vulnerability and the program's machinery at each step. (1) Disclosure -- the advisory drops with a CVE and affected-version ranges; hours matter, so the alert is automated, not read. (2) Match -- the index intersects the advisory against every stored SBOM; three services match by package name, one by exact version, and the match output carries the artifact hashes so nobody re-scans to confirm. (3) Disambiguate -- the VEX feed says one of the three ships the vulnerable code path disabled; the other two are live exposures, and the distinction is recorded, not argued. (4) Triage -- exposure context (internet-facing? auth required? data touched?) converts the match into a ranked work item with the SBOM evidence attached. (5) Fix -- the dependency bump goes through the normal PR path; the build regenerates the SBOM, and the diff proves the vulnerable version left the graph rather than moved to a transitive slot. (6) Verify -- the deployment's attestation carries the new SBOM hash, and a post-deploy query confirms no runtime image still matches the vulnerable digest. (7) Close -- the incident record cites the SBOM artifacts, so next quarter's audit is a query, not a reconstruction. The trace took a day where a manifest-only program would still be arguing about whether the package was really present; that difference is the entire business case.
+
+## Actor tiers on the same weakness
+
+A script-driven attacker scans public registries for internal-looking package names and claims the unclaimed ones; dependency confusion is their commodity play, and your SBOM never sees it because the malicious version enters through resolution, not the manifest. A targeted adversary picks one build dependency of one product and invests weeks in a believable typosquat; the drift gate catches them only if it runs on every build and compares against the resolved lockfile, which few programs do. A patient intrusion set attacks the mirror or the base image -- layers below where most SBOM tooling looks -- and their signature is a hash mismatch between the mirror's claim and the artifact's digest, which is why hash anchoring survives every tier while manifest fidelity survives none of them.
+
+## Detection artifact: the SBOM drift gate
+
+```text
+# check: SBOM drift gate on every build
+# intent: keep the SBOM a claim about this artifact, not about the manifest
+INPUT:    manifest-declared deps, lockfile-resolved deps, artifact SBOM,
+          image layer inventory, base-image SBOM (with digest)
+CHECK-A:  artifact SBOM vs lockfile -> any unresolved transitive delta = FAIL
+CHECK-B:  layer inventory vs artifact SBOM -> unlisted binary present = FAIL
+CHECK-C:  base-image digest vs approved digest set = FAIL on mismatch
+CHECK-D:  SBOM hash vs build attestation = FAIL on mismatch (post-build edit)
+OUTPUT:   signed SBOM + attestation only on PASS; failures block promotion
+TUNE:     monthly review of CHECK-A deltas; recurring deltas = tooling bug
+```
+
+The gate is the program's teeth: without it, the SBOM is documentation, and documentation is exactly what the adversary assumes you will not diff.
+
+## What I would hunt next
+
+Two fronts. First: SBOM-to-incident retrodiction -- for the last two years of public supply-chain incidents, ask which programs' drift gates would have caught it, at which check; the pattern would show where the standard needs a mandatory check it currently leaves optional. Second: runtime reconciliation -- comparing the SBOM against what the process table actually loads would catch the deepest blind spot (code loaded from outside the image), and eBPF-based load tracking makes it feasible today. Both are measurement problems, and both depend on the drift gate existing first, which is the sequencing argument for building the boring gate before the clever analysis.
+
 ---
 
 **Hasan Adibara** -- Pentest Team Lead (MTN Irancell), Red Team Operations, Web & Network Penetration Testing. PTES / OWASP / MITRE ATT&CK.
