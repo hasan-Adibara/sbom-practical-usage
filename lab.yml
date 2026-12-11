@@ -1,0 +1,20 @@
+# SBOM practical usage -- the drift gate. The document is the cheap part;
+# the query against the manifest is the program.
+#
+# Recipe (VM or container, reproducible in under 30 minutes):
+#   docker compose up -d gate
+#   docker compose exec gate python /lab/drift.py
+#
+# The gate exits non-zero on drift or vulnerable components, which is exactly
+# the behavior a CI job needs to block the build.
+
+services:
+  gate:
+    image: python:3.12-alpine
+    container_name: sbom-gate
+    working_dir: /lab
+    volumes:
+      - ../v5-poc/sbom-practical-usage-poc.py:/lab/drift.py:ro
+      - ./sbom-practical-usage-fixture:/lab/fixture:ro
+    command: >
+      sh -c "python /lab/drift.py /lab/fixture/requirements.lock /lab/fixture/sbom.json"
