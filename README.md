@@ -112,6 +112,23 @@ The gate is the program's teeth: without it, the SBOM is documentation, and docu
 
 Two fronts. First: SBOM-to-incident retrodiction -- for the last two years of public supply-chain incidents, ask which programs' drift gates would have caught it, at which check; the pattern would show where the standard needs a mandatory check it currently leaves optional. Second: runtime reconciliation -- comparing the SBOM against what the process table actually loads would catch the deepest blind spot (code loaded from outside the image), and eBPF-based load tracking makes it feasible today. Both are measurement problems, and both depend on the drift gate existing first, which is the sequencing argument for building the boring gate before the clever analysis.
 
+## Proof of concept
+
+v5-poc/sbom-practical-usage-poc.py is the drift gate reduced to stdlib: it diffs the SBOM's component set against the lockfile manifest the build actually used, checks every component against a local advisory fixture, and prints the verdict the CI gate should enforce. The core:
+
+```python
+elif sbom[name] != version:
+    drift += 1
+    print("[drift ] manifest has %s@%s -- SBOM says %s"
+          " -> version drift" % (name, version, sbom[name]))
+```
+
+Expected output: a `[drift ]` line for the manifest's `requests` that the SBOM never lists, a version-drift line where the SBOM claims `flask` 2.2.5 while the manifest resolved 2.3.2, a `[cve ]` line failing `jinja2@3.1.2` on CVE-2024-22195 (fixed in 3.1.3), a `[ghost ]` line for the SBOM's `werkzeug` that no manifest justifies, and a `[gate ]` summary of `BLOCK`. The SBOM as a claim about the artifact is only as good as this diff -- without the gate, the document drifts the first time a resolver re-runs.
+
+## The lab
+
+v5-lab/sbom-practical-usage-lab.yml runs the gate in a stock python container against v5-lab/sbom-practical-usage-fixture/, exiting non-zero on any drift or vulnerable component -- the same exit code a build pipeline needs to fail the job. The incident-response use case from the notes is the same query run at disclosure time instead of build time.
+
 ---
 
 **Hasan Adibara** -- Pentest Team Lead (MTN Irancell), Red Team Operations, Web & Network Penetration Testing. PTES / OWASP / MITRE ATT&CK.
