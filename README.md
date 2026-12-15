@@ -132,3 +132,14 @@ v5-lab/sbom-practical-usage-lab.yml runs the gate in a stock python container ag
 ---
 
 **Hasan Adibara** -- Pentest Team Lead (MTN Irancell), Red Team Operations, Web & Network Penetration Testing. PTES / OWASP / MITRE ATT&CK.
+
+## The senior layer
+
+### Where it breaks at scale
+SBOM generation is a solved problem; the senior surface is *SBOM consumption* — an inventory nobody queries is compliance theater. At scale the artifact earns its keep in three moments: the next log4shell (time-to-answer: hours, not weeks), the supplier assessment (can the vendor answer with an SBOM, and is it accurate — test one), and the incident scoping (which builds shipped the vulnerable component, generated from the SBOM graph, not from memory). The senior deliverable is the query infrastructure and the drill results, not the JSON.
+
+### The advanced variant
+Two disciplines past generation: *accuracy auditing* (SBOMs drift from reality the day after generation; sample-audit them against actual deployed artifacts — unpack a container and diff its contents against the claimed SBOM, because the gap between claimed and actual is where incidents hide), and *the relationship layer* (component lists without dependency edges cannot answer propagation questions; invest in the graph, not the list). The advanced validation is a timed drill: inject a synthetic vulnerability notice and measure how long the pipeline takes to produce the affected-deployment list.
+
+### The hand-off
+The generation-side pipeline context is `ci-cd-security-checklist`; the supply-chain trust flow is `supply-chain-attack-surface`; the vulnerability-response loop pairs with `vulnerability-management-playbook`.
